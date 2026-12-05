@@ -128,6 +128,9 @@ Build and run NoJX in a container that ships only `chrome-headless-shell` (what
 `headless: "shell"` launches) instead of full Chrome:
 
 ```bash
+# Pull the image published to GHCR by the Docker workflow
+docker pull --platform linux/amd64 ghcr.io/3zcurdia/nojx:latest
+
 # Build both targets
 docker build --platform linux/amd64 --target test -t nojx:test .
 docker build --platform linux/amd64 -t nojx:latest .
@@ -137,6 +140,7 @@ docker run --rm --platform linux/amd64 nojx:test
 
 # Run the CLI
 docker run --rm --platform linux/amd64 nojx:latest https://example.com
+docker run --rm --platform linux/amd64 ghcr.io/3zcurdia/nojx:latest https://example.com
 docker run --rm --platform linux/amd64 nojx:latest https://example.com --colors
 docker run --rm --platform linux/amd64 nojx:latest https://example.com \
   --scrape '{"title":{"css":"h1","type":"value","value":"text"}}'
