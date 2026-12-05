@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import puppeteer from "puppeteer";
 
 import {
+  LAUNCH_OPTIONS,
   getPageData,
   getScreenshot,
   getScrapedData,
@@ -23,6 +24,8 @@ function createFakePage(overrides = {}) {
       colors: { "#ff0000": 1, "#00ff00": 1 },
     })),
     screenshot: mock.fn(async () => Buffer.from("fake-image")),
+    setRequestInterception: mock.fn(async () => {}),
+    on: mock.fn(() => {}),
     close: mock.fn(async () => {}),
     ...overrides,
   };
@@ -52,6 +55,19 @@ describe("initBrowser", () => {
     assert.ok(capturedArgs.includes("--no-sandbox"));
     assert.ok(capturedArgs.includes("--disable-dev-shm-usage"));
     assert.ok(capturedArgs.includes("--disable-gpu"));
+  });
+
+  it("launches with headless shell", async (t) => {
+    const fakeBrowser = { close: async () => {} };
+    let capturedOpts;
+    t.mock.method(puppeteer, "launch", async (opts) => {
+      capturedOpts = opts;
+      return fakeBrowser;
+    });
+
+    await initBrowser();
+
+    assert.equal(capturedOpts.headless, "shell");
   });
 
   it("returns null when puppeteer.launch throws", async (t) => {
@@ -109,7 +125,7 @@ describe("getPageData", () => {
     assert.equal(page.setDefaultTimeout.mock.calls[0].arguments[0], 1234);
     assert.equal(page.goto.mock.calls[0].arguments[0], "http://example.com");
     assert.deepStrictEqual(page.goto.mock.calls[0].arguments[1], {
-      waitUntil: ["networkidle2", "domcontentloaded"],
+      waitUntil: "networkidle2",
       timeout: 1234,
     });
     assert.equal(page.content.mock.calls.length, 1);
@@ -154,9 +170,7 @@ describe("getPageData", () => {
     "integration: extracts real colors via puppeteer",
     { timeout: 30000 },
     async () => {
-      const browser = await puppeteer.launch({
-        args: ["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu"],
-      });
+      const browser = await puppeteer.launch(LAUNCH_OPTIONS);
       try {
         const html = `
         <html><body>
@@ -217,9 +231,7 @@ describe("getScreenshot", () => {
     "integration: captures screenshot via real browser",
     { timeout: 30000 },
     async () => {
-      const browser = await puppeteer.launch({
-        args: ["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu"],
-      });
+      const browser = await puppeteer.launch(LAUNCH_OPTIONS);
       try {
         const html = "<html><body><h1>hello screenshot</h1></body></html>";
         const dataUrl = "data:text/html," + encodeURIComponent(html);
@@ -364,9 +376,7 @@ describe("extractColorSummary edge cases", () => {
   const dataUrl = (html) => "data:text/html," + encodeURIComponent(html);
 
   before(async () => {
-    browser = await puppeteer.launch({
-      args: ["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu"],
-    });
+    browser = await puppeteer.launch(LAUNCH_OPTIONS);
   });
 
   after(async () => {
@@ -432,5 +442,107 @@ describe("extractColorSummary edge cases", () => {
       result.colors["background-colors"]["rgba(0, 0, 0, 0)"],
       undefined,
     );
+  });
+});
+
+describe("resource blocking", () => {
+  function fakeRequest(overrides = {}) {
+    return {
+      resourceType: () => "image",
+      isInterceptResolutionHandled: () => false,
+      continueRequestOverrides: () => ({}),
+      abort: mock.fn(),
+      continue: mock.fn(),
+      ...overrides,
+    };
+  }
+
+  it("getPageData enables request interception once", async () => {
+    const page = createFakePage();
+    const browser = createFakeBrowser(page);
+
+    await getPageData(browser, "http://example.com");
+
+    assert.equal(page.setRequestInterception.mock.calls.length, 1);
+    assert.deepStrictEqual(
+      page.setRequestInterception.mock.calls[0].arguments,
+      [true],
+    );
+  });
+
+  it("getScrapedData enables request interception once", async () => {
+    const page = createFakePage({
+      evaluate: mock.fn(async () => ({})),
+    });
+    const browser = createFakeBrowser(page);
+
+    await getScrapedData(browser, "http://example.com", { a: { css: "h1" } });
+
+    assert.equal(page.setRequestInterception.mock.calls.length, 1);
+    assert.deepStrictEqual(
+      page.setRequestInterception.mock.calls[0].arguments,
+      [true],
+    );
+  });
+
+  it("getScreenshot does not enable request interception", async () => {
+    const page = createFakePage();
+    const browser = createFakeBrowser(page);
+
+    await getScreenshot(browser, "http://example.com");
+
+    assert.equal(page.setRequestInterception.mock.calls.length, 0);
+    assert.equal(page.on.mock.calls.length, 0);
+  });
+
+  it("aborts image requests", async () => {
+    const page = createFakePage();
+    const browser = createFakeBrowser(page);
+
+    await getPageData(browser, "http://example.com");
+
+    const [event, handler] = page.on.mock.calls[0].arguments;
+    assert.equal(event, "request");
+
+    const request = fakeRequest({ resourceType: () => "image" });
+    handler(request);
+
+    assert.equal(request.abort.mock.calls.length, 1);
+    assert.deepStrictEqual(request.abort.mock.calls[0].arguments, [
+      "blockedbyclient",
+      0,
+    ]);
+    assert.equal(request.continue.mock.calls.length, 0);
+  });
+
+  it("continues document requests", async () => {
+    const page = createFakePage();
+    const browser = createFakeBrowser(page);
+
+    await getPageData(browser, "http://example.com");
+
+    const [, handler] = page.on.mock.calls[0].arguments;
+
+    const request = fakeRequest({ resourceType: () => "document" });
+    handler(request);
+
+    assert.equal(request.continue.mock.calls.length, 1);
+    assert.deepStrictEqual(request.continue.mock.calls[0].arguments, [{}, 0]);
+    assert.equal(request.abort.mock.calls.length, 0);
+  });
+
+  it("skips requests another handler already resolved", async () => {
+    const page = createFakePage();
+    const browser = createFakeBrowser(page);
+
+    await getPageData(browser, "http://example.com");
+
+    const [, handler] = page.on.mock.calls[0].arguments;
+
+    const request = fakeRequest({ isInterceptResolutionHandled: () => true });
+    handler(request);
+
+    assert.equal(request.abort.mock.calls.length, 0);
+    assert.equal(request.continue.mock.calls.length, 0);
   });
 });

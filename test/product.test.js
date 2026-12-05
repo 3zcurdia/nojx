@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import puppeteer from "puppeteer";
 
-import { getScrapedData } from "../lib/core.js";
+import { LAUNCH_OPTIONS, getScrapedData } from "../lib/core.js";
 import { validateSelectors } from "../lib/scrape.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -36,9 +36,7 @@ describe("amazon product page fixture", () => {
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     baseUrl = `http://127.0.0.1:${server.address().port}`;
 
-    browser = await puppeteer.launch({
-      args: ["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu"],
-    });
+    browser = await puppeteer.launch(LAUNCH_OPTIONS);
   });
 
   after(async () => {

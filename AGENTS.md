@@ -20,9 +20,18 @@ npm run format
 
 # Check formatting
 npm run format:check
+
+# Run tests
+npm test
+
+# Run tests inside the Docker test image
+docker build --platform linux/amd64 --target test -t nojx:test .
+docker run --rm --platform linux/amd64 nojx:test
 ```
 
-**Note:** There is no test suite configured. To add tests, use a framework like Jest, Vitest, or Node.js built-in test runner.
+**Note:** Use `--platform linux/amd64` with every `docker build` and `docker run`
+command. Chrome for Testing has no Linux arm64 builds, so the image must target
+`linux/amd64` even on Apple Silicon.
 
 ## Project Structure
 
@@ -30,6 +39,8 @@ npm run format:check
 nojx/
 ├── bin/           # CLI entry point (cli.js)
 ├── lib/           # Core business logic (core.js)
+├── test/          # Test suite (node:test)
+├── Dockerfile     # Multi-stage build (test + runtime images)
 └── package.json   # Dependencies and scripts
 ```
 
