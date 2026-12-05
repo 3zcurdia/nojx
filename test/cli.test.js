@@ -29,6 +29,23 @@ async function loadFetchPageData() {
   return cachedFetchPageData;
 }
 
+let cachedFetchScrapedData = null;
+async function loadFetchScrapedData() {
+  if (cachedFetchScrapedData) return cachedFetchScrapedData;
+  const origLog = console.log;
+  const origError = console.error;
+  console.log = () => {};
+  console.error = () => {};
+  try {
+    const mod = await import("../bin/cli.js");
+    cachedFetchScrapedData = mod.fetchScrapedData;
+  } finally {
+    console.log = origLog;
+    console.error = origError;
+  }
+  return cachedFetchScrapedData;
+}
+
 function createFakePage(overrides = {}) {
   return {
     setViewport: async () => {},
@@ -223,6 +240,169 @@ describe("fetchPageData", () => {
     await fetchPageData("http://example.com", 9999);
 
     assert.equal(capturedTimeout, 9999);
+  });
+});
+
+describe("fetchScrapedData", () => {
+  it("returns data and closes browser on success", async (t) => {
+    const fakeBrowser = createFakeBrowser({
+      evaluate: async () => ({ title: "hi" }),
+    });
+    t.mock.method(puppeteer, "launch", async () => fakeBrowser);
+
+    const fetchScrapedData = await loadFetchScrapedData();
+    const result = await fetchScrapedData("http://example.com", {
+      title: { css: "h1" },
+    });
+
+    assert.deepStrictEqual(result.data, { title: "hi" });
+    assert.equal(fakeBrowser.close.mock.calls.length, 1);
+  });
+
+  it("retries when initBrowser returns null and eventually succeeds", async (t) => {
+    const fakeBrowser = createFakeBrowser({
+      evaluate: async () => ({ title: "retried" }),
+    });
+    let callCount = 0;
+    t.mock.method(puppeteer, "launch", async () => {
+      callCount += 1;
+      if (callCount < 3) throw new Error("launch fail");
+      return fakeBrowser;
+    });
+
+    const origError = console.error;
+    console.error = () => {};
+
+    const fetchScrapedData = await loadFetchScrapedData();
+    const result = await withFastTimers(() =>
+      fetchScrapedData("http://example.com", { title: { css: "h1" } }),
+    );
+
+    console.error = origError;
+
+    assert.equal(callCount, 3);
+    assert.deepStrictEqual(result.data, { title: "retried" });
+    assert.equal(fakeBrowser.close.mock.calls.length, 1);
+  });
+
+  it("throws after 3 failed initBrowser attempts", async (t) => {
+    t.mock.method(puppeteer, "launch", async () => {
+      throw new Error("launch fail");
+    });
+
+    const origError = console.error;
+    console.error = () => {};
+
+    const fetchScrapedData = await loadFetchScrapedData();
+
+    await assert.rejects(
+      () =>
+        withFastTimers(() =>
+          fetchScrapedData("http://example.com", { title: { css: "h1" } }),
+        ),
+      (err) => {
+        assert.match(err.message, /Could not initialize browser/);
+        return true;
+      },
+    );
+
+    console.error = origError;
+  });
+
+  it("closes browser and rethrows when scraping fails", async (t) => {
+    const fakeBrowser = createFakeBrowser({
+      evaluate: async () => {
+        throw new Error("scrape failed");
+      },
+    });
+    t.mock.method(puppeteer, "launch", async () => fakeBrowser);
+
+    const fetchScrapedData = await loadFetchScrapedData();
+
+    await assert.rejects(
+      () => fetchScrapedData("http://example.com", { title: { css: "h1" } }),
+      { message: "scrape failed" },
+    );
+
+    assert.equal(fakeBrowser.close.mock.calls.length, 1);
+  });
+
+  it("closes browser and rethrows when navigation fails", async (t) => {
+    const fakeBrowser = createFakeBrowser({
+      goto: async () => {
+        throw new Error("navigation failed");
+      },
+    });
+    t.mock.method(puppeteer, "launch", async () => fakeBrowser);
+
+    const fetchScrapedData = await loadFetchScrapedData();
+
+    await assert.rejects(
+      () => fetchScrapedData("http://example.com", { title: { css: "h1" } }),
+      { message: "navigation failed" },
+    );
+
+    assert.equal(fakeBrowser.close.mock.calls.length, 1);
+  });
+
+  it("closes browser and rethrows when selectors are invalid", async (t) => {
+    const fakeBrowser = createFakeBrowser();
+    t.mock.method(puppeteer, "launch", async () => fakeBrowser);
+
+    const fetchScrapedData = await loadFetchScrapedData();
+
+    await assert.rejects(
+      () => fetchScrapedData("http://example.com", { bad: { type: "value" } }),
+      /requires a "css" string/,
+    );
+
+    assert.equal(fakeBrowser.close.mock.calls.length, 1);
+  });
+
+  it("propagates timeout to getScrapedData", async (t) => {
+    const fakeBrowser = createFakeBrowser({
+      evaluate: async () => ({}),
+    });
+    let capturedTimeout;
+    fakeBrowser._page.goto = async (url, opts) => {
+      capturedTimeout = opts.timeout;
+    };
+    t.mock.method(puppeteer, "launch", async () => fakeBrowser);
+
+    const fetchScrapedData = await loadFetchScrapedData();
+    await fetchScrapedData(
+      "http://example.com",
+      { title: { css: "h1" } },
+      9999,
+    );
+
+    assert.equal(capturedTimeout, 9999);
+  });
+
+  it("does not mask the error when closing the browser also fails", async (t) => {
+    const fakeBrowser = createFakeBrowser({
+      evaluate: async () => {
+        throw new Error("scrape failed");
+      },
+    });
+    fakeBrowser.close = mock.fn(async () => {
+      throw new Error("close failed");
+    });
+    t.mock.method(puppeteer, "launch", async () => fakeBrowser);
+
+    const origError = console.error;
+    console.error = () => {};
+
+    const fetchScrapedData = await loadFetchScrapedData();
+
+    await assert.rejects(
+      () => fetchScrapedData("http://example.com", { title: { css: "h1" } }),
+      { message: "scrape failed" },
+    );
+
+    console.error = origError;
+
+    assert.equal(fakeBrowser.close.mock.calls.length, 1);
   });
 });
 

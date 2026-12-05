@@ -1,0 +1,2 @@
+# Stored page fixtures must stay byte-identical to what was captured.
+test/fixtures/

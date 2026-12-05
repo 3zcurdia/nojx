@@ -1,8 +1,13 @@
-import { describe, it, mock } from "node:test";
+import { after, before, describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import puppeteer from "puppeteer";
 
-import { getPageData, getScreenshot, initBrowser } from "../lib/core.js";
+import {
+  getPageData,
+  getScreenshot,
+  getScrapedData,
+  initBrowser,
+} from "../lib/core.js";
 
 function createFakePage(overrides = {}) {
   return {
@@ -230,4 +235,202 @@ describe("getScreenshot", () => {
       }
     },
   );
+});
+
+describe("page cleanup on failure", () => {
+  function navFailurePage(overrides = {}) {
+    return createFakePage({
+      goto: mock.fn(async () => {
+        throw new Error("navigation failed");
+      }),
+      ...overrides,
+    });
+  }
+
+  it("getPageData closes the page when navigation fails", async () => {
+    const page = navFailurePage();
+    const browser = createFakeBrowser(page);
+
+    await assert.rejects(() => getPageData(browser, "http://bad", 500), {
+      message: "navigation failed",
+    });
+
+    assert.equal(page.close.mock.calls.length, 1);
+  });
+
+  it("getScreenshot closes the page when navigation fails", async () => {
+    const page = navFailurePage();
+    const browser = createFakeBrowser(page);
+
+    await assert.rejects(() => getScreenshot(browser, "http://bad", 500), {
+      message: "navigation failed",
+    });
+
+    assert.equal(page.close.mock.calls.length, 1);
+  });
+
+  it("getScrapedData closes the page when navigation fails", async () => {
+    const page = navFailurePage();
+    const browser = createFakeBrowser(page);
+
+    await assert.rejects(
+      () => getScrapedData(browser, "http://bad", { a: { css: "h1" } }, 500),
+      { message: "navigation failed" },
+    );
+
+    assert.equal(page.close.mock.calls.length, 1);
+  });
+
+  it("getPageData closes the page when content extraction fails", async () => {
+    const page = createFakePage({
+      content: mock.fn(async () => {
+        throw new Error("content failed");
+      }),
+    });
+    const browser = createFakeBrowser(page);
+
+    await assert.rejects(() => getPageData(browser, "http://example.com"), {
+      message: "content failed",
+    });
+
+    assert.equal(page.close.mock.calls.length, 1);
+  });
+
+  it("getPageData closes the page when color extraction fails", async () => {
+    const page = createFakePage({
+      evaluate: mock.fn(async () => {
+        throw new Error("evaluate failed");
+      }),
+    });
+    const browser = createFakeBrowser(page);
+
+    await assert.rejects(() => getPageData(browser, "http://example.com"), {
+      message: "evaluate failed",
+    });
+
+    assert.equal(page.close.mock.calls.length, 1);
+  });
+
+  it("getScreenshot closes the page when the screenshot fails", async () => {
+    const page = createFakePage({
+      screenshot: mock.fn(async () => {
+        throw new Error("screenshot failed");
+      }),
+    });
+    const browser = createFakeBrowser(page);
+
+    await assert.rejects(() => getScreenshot(browser, "http://example.com"), {
+      message: "screenshot failed",
+    });
+
+    assert.equal(page.close.mock.calls.length, 1);
+  });
+
+  it("getScrapedData closes the page when scraping fails", async () => {
+    const page = createFakePage({
+      evaluate: mock.fn(async () => {
+        throw new Error("scrape failed");
+      }),
+    });
+    const browser = createFakeBrowser(page);
+
+    await assert.rejects(
+      () => getScrapedData(browser, "http://example.com", { a: { css: "h1" } }),
+      { message: "scrape failed" },
+    );
+
+    assert.equal(page.close.mock.calls.length, 1);
+  });
+
+  it("does not mask the navigation error when closing also fails", async () => {
+    const page = navFailurePage({
+      close: mock.fn(async () => {
+        throw new Error("close failed");
+      }),
+    });
+    const browser = createFakeBrowser(page);
+
+    await assert.rejects(() => getPageData(browser, "http://bad", 500), {
+      message: "navigation failed",
+    });
+
+    assert.equal(page.close.mock.calls.length, 1);
+  });
+});
+
+describe("extractColorSummary edge cases", () => {
+  let browser;
+
+  const dataUrl = (html) => "data:text/html," + encodeURIComponent(html);
+
+  before(async () => {
+    browser = await puppeteer.launch({
+      args: ["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu"],
+    });
+  });
+
+  after(async () => {
+    if (browser) await browser.close();
+  });
+
+  it("excludes pure black from every color map", async () => {
+    const html = `<html><body>
+      <div style="background-color: rgb(0, 0, 0); color: rgb(0, 0, 0);">black</div>
+    </body></html>`;
+
+    const result = await getPageData(browser, dataUrl(html));
+
+    assert.equal(result.colors["background-colors"]["#000000"], undefined);
+    assert.equal(result.colors["foreground-colors"]["#000000"], undefined);
+    assert.equal(result.colors.colors["#000000"], undefined);
+  });
+
+  it("keeps semi-transparent colors as their raw rgba string", async () => {
+    const html = `<html><body>
+      <div style="background-color: rgba(255, 0, 0, 0.5);">semi</div>
+    </body></html>`;
+
+    const result = await getPageData(browser, dataUrl(html));
+
+    assert.equal(result.colors["background-colors"]["rgba(255, 0, 0, 0.5)"], 1);
+    assert.equal(result.colors.colors["rgba(255, 0, 0, 0.5)"], 1);
+  });
+
+  it("counts every occurrence of a repeated color", async () => {
+    const html = `<html><body>
+      <div style="background-color: rgb(0, 0, 255);">one</div>
+      <div style="background-color: rgb(0, 0, 255);">two</div>
+      <div style="background-color: rgb(0, 0, 255);">three</div>
+    </body></html>`;
+
+    const result = await getPageData(browser, dataUrl(html));
+
+    assert.equal(result.colors["background-colors"]["#0000ff"], 3);
+    assert.equal(result.colors.colors["#0000ff"], 3);
+  });
+
+  it("separates background and foreground counts for the same color", async () => {
+    const html = `<html><body>
+      <div style="background-color: rgb(255, 0, 0); color: rgb(0, 255, 0);">a</div>
+      <div style="color: rgb(0, 255, 0);">b</div>
+    </body></html>`;
+
+    const result = await getPageData(browser, dataUrl(html));
+
+    assert.equal(result.colors["background-colors"]["#ff0000"], 1);
+    assert.equal(result.colors["foreground-colors"]["#00ff00"], 2);
+    assert.equal(result.colors.colors["#00ff00"], 2);
+    assert.equal(result.colors.colors["#ff0000"], 1);
+  });
+
+  it("ignores fully transparent backgrounds", async () => {
+    const html = `<html><body><div style="background-color: transparent;">t</div></body></html>`;
+
+    const result = await getPageData(browser, dataUrl(html));
+
+    assert.equal(
+      result.colors["background-colors"]["rgba(0, 0, 0, 0)"],
+      undefined,
+    );
+  });
 });

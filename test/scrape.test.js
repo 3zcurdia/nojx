@@ -1,4 +1,4 @@
-import { describe, it, mock } from "node:test";
+import { after, before, describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import http from "node:http";
@@ -519,6 +519,334 @@ describe("CLI scrape", () => {
       "--scrape-file",
       "/nonexistent/path.json",
     ]);
+    assert.equal(code, 1);
+    assert.ok(stderr.includes("Error:"));
+  });
+});
+
+describe("validateSelectors input shapes", () => {
+  it("throws when selectors is null", () => {
+    assert.throws(() => validateSelectors(null), /non-empty object/);
+  });
+
+  it("throws when selectors is undefined", () => {
+    assert.throws(() => validateSelectors(undefined), /non-empty object/);
+  });
+
+  it("throws when selectors is a string", () => {
+    assert.throws(() => validateSelectors("h1"), /non-empty object/);
+  });
+
+  it("throws when selectors is a number", () => {
+    assert.throws(() => validateSelectors(42), /non-empty object/);
+  });
+
+  it("throws when selectors is an array", () => {
+    assert.throws(() => validateSelectors([{ css: "h1" }]), /non-empty object/);
+  });
+
+  it("throws when a spec is null", () => {
+    assert.throws(
+      () => validateSelectors({ title: null }),
+      /Selector "title" must be an object/,
+    );
+  });
+
+  it("throws when a spec is a string", () => {
+    assert.throws(
+      () => validateSelectors({ title: "h1" }),
+      /Selector "title" must be an object/,
+    );
+  });
+
+  it("throws when a spec is an array", () => {
+    assert.throws(
+      () => validateSelectors({ title: [{ css: "h1" }] }),
+      /Selector "title" must be an object/,
+    );
+  });
+
+  it("throws when css is not a string", () => {
+    assert.throws(
+      () => validateSelectors({ title: { css: 123 } }),
+      /requires a "css" string/,
+    );
+  });
+
+  it("throws when css is whitespace only", () => {
+    assert.throws(
+      () => validateSelectors({ title: { css: "   " } }),
+      /requires a "css" string/,
+    );
+  });
+
+  it("throws when value is not a string", () => {
+    assert.throws(
+      () => validateSelectors({ title: { css: "h1", value: 5 } }),
+      /invalid "value" \(expected string\)/,
+    );
+  });
+
+  it("throws when attr is not a string", () => {
+    assert.throws(
+      () => validateSelectors({ title: { css: "h1", value: "attr", attr: 5 } }),
+      /invalid "attr" \(expected string\)/,
+    );
+  });
+
+  it("throws when fields is not an object", () => {
+    assert.throws(
+      () => validateSelectors({ title: { css: "h1", fields: "nope" } }),
+      /invalid "fields" \(expected object\)/,
+    );
+  });
+
+  it("throws when fields is an array", () => {
+    assert.throws(
+      () => validateSelectors({ title: { css: "h1", fields: [] } }),
+      /invalid "fields" \(expected object\)/,
+    );
+  });
+
+  it("throws when a nested field has a non-string attr", () => {
+    assert.throws(
+      () =>
+        validateSelectors({
+          product: {
+            css: ".p",
+            fields: { link: { css: "a", value: "attr", attr: 7 } },
+          },
+        }),
+      /Selector "product.link" has invalid "attr"/,
+    );
+  });
+
+  it("throws when a nested field has a non-string value", () => {
+    assert.throws(
+      () =>
+        validateSelectors({
+          product: {
+            css: ".p",
+            fields: { name: { css: ".n", value: true } },
+          },
+        }),
+      /Selector "product.name" has invalid "value"/,
+    );
+  });
+
+  it("accepts a spec with only css", () => {
+    assert.doesNotThrow(() => validateSelectors({ title: { css: "h1" } }));
+  });
+});
+
+describe("scrapeData extraction modes", () => {
+  let browser;
+
+  const dataUrl = (html) =>
+    "data:text/html;charset=utf-8," + encodeURIComponent(html);
+
+  const html = `<html><body>
+    <input id="i" value="typed">
+    <select id="s"><option value="o1" selected>One</option><option value="o2">Two</option></select>
+    <textarea id="ta">area text</textarea>
+    <div id="dv" value="attr-only">div</div>
+    <div id="d" data-x="dx">  spaced  </div>
+    <a id="a" href="/l">link</a>
+    <div class="p"><span class="n">N1</span></div>
+    <div class="u">café — ñandú</div>
+  </body></html>`;
+
+  before(async () => {
+    browser = await puppeteer.launch({
+      args: ["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu"],
+    });
+  });
+
+  after(async () => {
+    if (browser) await browser.close();
+  });
+
+  async function scrape(spec) {
+    const result = await getScrapedData(browser, dataUrl(html), spec);
+    return result.data;
+  }
+
+  it("reads the value property of an input", async () => {
+    const data = await scrape({ v: { css: "#i", value: "value" } });
+    assert.equal(data.v, "typed");
+  });
+
+  it("reads the selected option value of a select", async () => {
+    const data = await scrape({ v: { css: "#s", value: "value" } });
+    assert.equal(data.v, "o1");
+  });
+
+  it("reads the value of a textarea", async () => {
+    const data = await scrape({ v: { css: "#ta", value: "value" } });
+    assert.equal(data.v, "area text");
+  });
+
+  it("falls back to the value attribute when the element has no value property", async () => {
+    const data = await scrape({ v: { css: "#dv", value: "value" } });
+    assert.equal(data.v, "attr-only");
+  });
+
+  it("returns null for value 'attr' when no attr name is given", async () => {
+    const data = await scrape({ v: { css: "#a", value: "attr" } });
+    assert.equal(data.v, null);
+  });
+
+  it("returns null for attr:<name> when the attribute is absent", async () => {
+    const data = await scrape({ v: { css: "#a", value: "attr:data-nope" } });
+    assert.equal(data.v, null);
+  });
+
+  it("falls back to text for an unknown value mode", async () => {
+    const data = await scrape({ v: { css: "#d", value: "bogus" } });
+    assert.equal(data.v, "spaced");
+  });
+
+  it("trims surrounding whitespace from text", async () => {
+    const data = await scrape({ v: { css: "#d", value: "text" } });
+    assert.equal(data.v, "spaced");
+  });
+
+  it("defaults to text when value is omitted", async () => {
+    const data = await scrape({ v: { css: "#d" } });
+    assert.equal(data.v, "spaced");
+  });
+
+  it("preserves non-ascii text", async () => {
+    const data = await scrape({ v: { css: ".u", value: "text" } });
+    assert.equal(data.v, "café — ñandú");
+  });
+
+  it("returns null for type value with fields when the parent is missing", async () => {
+    const data = await scrape({
+      v: { css: ".nope", type: "value", fields: { n: { css: ".n" } } },
+    });
+    assert.equal(data.v, null);
+  });
+
+  it("returns an empty array for type list with fields when no parent matches", async () => {
+    const data = await scrape({
+      v: { css: ".nope", type: "list", fields: { n: { css: ".n" } } },
+    });
+    assert.deepStrictEqual(data.v, []);
+  });
+
+  it("sets a missing child field to null inside a matched list parent", async () => {
+    const data = await scrape({
+      v: {
+        css: ".p",
+        type: "list",
+        fields: { n: { css: ".n" }, gone: { css: ".gone" } },
+      },
+    });
+    assert.deepStrictEqual(data.v, [{ n: "N1", gone: null }]);
+  });
+
+  it("defaults a field spec without type to value", async () => {
+    const data = await scrape({
+      v: { css: ".p", fields: { n: { css: ".n" } } },
+    });
+    assert.deepStrictEqual(data.v, { n: "N1" });
+  });
+});
+
+describe("CLI scrape argument handling", () => {
+  it("errors when --scrape has no argument", async () => {
+    const { code, stderr } = await spawnCli(["http://127.0.0.1:1", "--scrape"]);
+    assert.equal(code, 1);
+    assert.ok(stderr.includes("--scrape requires a JSON string argument"));
+  });
+
+  it("errors when --scrape is followed by another flag", async () => {
+    const { code, stderr } = await spawnCli([
+      "http://127.0.0.1:1",
+      "--scrape",
+      "--bogus",
+    ]);
+    assert.equal(code, 1);
+    assert.ok(stderr.includes("--scrape requires a JSON string argument"));
+  });
+
+  it("errors when --scrape-file has no argument", async () => {
+    const { code, stderr } = await spawnCli([
+      "http://127.0.0.1:1",
+      "--scrape-file",
+    ]);
+    assert.equal(code, 1);
+    assert.ok(stderr.includes("--scrape-file requires a file path argument"));
+  });
+
+  it("errors when --scrape-file is followed by another flag", async () => {
+    const { code, stderr } = await spawnCli([
+      "http://127.0.0.1:1",
+      "--scrape-file",
+      "--bogus",
+    ]);
+    assert.equal(code, 1);
+    assert.ok(stderr.includes("--scrape-file requires a file path argument"));
+  });
+
+  it("errors when --scrape-file and --colors are combined", async () => {
+    const { code, stderr } = await spawnCli([
+      "http://127.0.0.1:1",
+      "--scrape-file",
+      "/tmp/x.json",
+      "--colors",
+    ]);
+    assert.equal(code, 1);
+    assert.ok(stderr.includes("mutually exclusive"));
+  });
+
+  it("errors on invalid JSON in --scrape-file", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nojx-"));
+    const filePath = path.join(tmpDir, "bad.json");
+    fs.writeFileSync(filePath, "{bad");
+    try {
+      const { code, stderr } = await spawnCli([
+        "http://127.0.0.1:1",
+        "--scrape-file",
+        filePath,
+      ]);
+      assert.equal(code, 1);
+      assert.ok(stderr.includes("Invalid JSON"));
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("errors on invalid selectors in --scrape-file", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nojx-"));
+    const filePath = path.join(tmpDir, "invalid.json");
+    fs.writeFileSync(filePath, JSON.stringify({ bad: { type: "value" } }));
+    try {
+      const { code, stderr } = await spawnCli([
+        "http://127.0.0.1:1",
+        "--scrape-file",
+        filePath,
+      ]);
+      assert.equal(code, 1);
+      assert.ok(stderr.includes('requires a "css"'));
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("exits with code 1 when the URL is unreachable while scraping", async () => {
+    const { code, stderr } = await spawnCli([
+      "http://127.0.0.1:1",
+      "--scrape",
+      '{"a":{"css":"h1"}}',
+    ]);
+    assert.equal(code, 1);
+    assert.ok(stderr.includes("Error:"));
+  });
+
+  it("treats a leading flag as the URL and fails", async () => {
+    const { code, stderr } = await spawnCli(["--colors", "http://127.0.0.1:1"]);
     assert.equal(code, 1);
     assert.ok(stderr.includes("Error:"));
   });
