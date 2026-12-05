@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import puppeteer from "puppeteer";
 
-import { getScrapedData } from "../lib/core.js";
+import { LAUNCH_OPTIONS, getScrapedData } from "../lib/core.js";
 import { scrapeData, validateSelectors } from "../lib/scrape.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -25,6 +25,8 @@ function createFakePage(overrides = {}) {
     content: mock.fn(async () => "<html>mock</html>"),
     evaluate: mock.fn(async () => ({})),
     screenshot: mock.fn(async () => Buffer.from("fake-image")),
+    setRequestInterception: mock.fn(async () => {}),
+    on: mock.fn(() => {}),
     close: mock.fn(async () => {}),
     ...overrides,
   };
@@ -180,9 +182,7 @@ describe("getScrapedData", () => {
 
 describe("scrapeData integration", () => {
   it("extracts value text", { timeout: 30000 }, async () => {
-    const browser = await puppeteer.launch({
-      args: ["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu"],
-    });
+    const browser = await puppeteer.launch(LAUNCH_OPTIONS);
     try {
       const html = `<html><body><h1 class="page-title">Hello World</h1></body></html>`;
       const dataUrl = "data:text/html," + encodeURIComponent(html);
@@ -196,9 +196,7 @@ describe("scrapeData integration", () => {
   });
 
   it("extracts list text", { timeout: 30000 }, async () => {
-    const browser = await puppeteer.launch({
-      args: ["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu"],
-    });
+    const browser = await puppeteer.launch(LAUNCH_OPTIONS);
     try {
       const html = `<html><body><ul><li class="item">a</li><li class="item">b</li></ul></body></html>`;
       const dataUrl = "data:text/html," + encodeURIComponent(html);
@@ -212,9 +210,7 @@ describe("scrapeData integration", () => {
   });
 
   it("extracts attr via attr: syntax", { timeout: 30000 }, async () => {
-    const browser = await puppeteer.launch({
-      args: ["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu"],
-    });
+    const browser = await puppeteer.launch(LAUNCH_OPTIONS);
     try {
       const html = `<html><body><img class="pic" src="https://example.com/a.jpg"></body></html>`;
       const dataUrl = "data:text/html," + encodeURIComponent(html);
@@ -231,9 +227,7 @@ describe("scrapeData integration", () => {
     "extracts attr via value:attr + attr field",
     { timeout: 30000 },
     async () => {
-      const browser = await puppeteer.launch({
-        args: ["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu"],
-      });
+      const browser = await puppeteer.launch(LAUNCH_OPTIONS);
       try {
         const html = `<html><body><a class="link" href="/foo">x</a></body></html>`;
         const dataUrl = "data:text/html," + encodeURIComponent(html);
@@ -248,9 +242,7 @@ describe("scrapeData integration", () => {
   );
 
   it("extracts html", { timeout: 30000 }, async () => {
-    const browser = await puppeteer.launch({
-      args: ["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu"],
-    });
+    const browser = await puppeteer.launch(LAUNCH_OPTIONS);
     try {
       const html = `<html><body><div class="desc"><b>bold</b> text</div></body></html>`;
       const dataUrl = "data:text/html," + encodeURIComponent(html);
@@ -267,9 +259,7 @@ describe("scrapeData integration", () => {
     "extracts nested list with fields (product page)",
     { timeout: 30000 },
     async () => {
-      const browser = await puppeteer.launch({
-        args: ["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu"],
-      });
+      const browser = await puppeteer.launch(LAUNCH_OPTIONS);
       try {
         const html = `
           <html><body>
@@ -311,9 +301,7 @@ describe("scrapeData integration", () => {
   );
 
   it("extracts nested value with fields", { timeout: 30000 }, async () => {
-    const browser = await puppeteer.launch({
-      args: ["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu"],
-    });
+    const browser = await puppeteer.launch(LAUNCH_OPTIONS);
     try {
       const html = `<html><body><div class="product"><span class="name">Solo</span><span class="price">99</span></div></body></html>`;
       const dataUrl = "data:text/html," + encodeURIComponent(html);
@@ -340,9 +328,7 @@ describe("scrapeData integration", () => {
     "returns null for missing value and [] for missing list",
     { timeout: 30000 },
     async () => {
-      const browser = await puppeteer.launch({
-        args: ["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu"],
-      });
+      const browser = await puppeteer.launch(LAUNCH_OPTIONS);
       try {
         const html = `<html><body><p>hi</p></body></html>`;
         const dataUrl = "data:text/html," + encodeURIComponent(html);
@@ -359,9 +345,7 @@ describe("scrapeData integration", () => {
   );
 
   it("handles deep nesting", { timeout: 30000 }, async () => {
-    const browser = await puppeteer.launch({
-      args: ["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu"],
-    });
+    const browser = await puppeteer.launch(LAUNCH_OPTIONS);
     try {
       const html = `<html><body>
           <div class="outer"><div class="inner"><span class="leaf">deep</span></div></div>
@@ -657,9 +641,7 @@ describe("scrapeData extraction modes", () => {
   </body></html>`;
 
   before(async () => {
-    browser = await puppeteer.launch({
-      args: ["--disable-dev-shm-usage", "--no-sandbox", "--disable-gpu"],
-    });
+    browser = await puppeteer.launch(LAUNCH_OPTIONS);
   });
 
   after(async () => {

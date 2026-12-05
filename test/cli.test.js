@@ -60,6 +60,8 @@ function createFakePage(overrides = {}) {
       colors: { "#ff0000": 1, "#00ff00": 1 },
     }),
     screenshot: async () => Buffer.from("img"),
+    setRequestInterception: mock.fn(async () => {}),
+    on: mock.fn(() => {}),
     close: async () => {},
     ...overrides,
   };

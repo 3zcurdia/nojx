@@ -122,6 +122,32 @@ Notes:
 
 ---
 
+### Docker
+
+Build and run NoJX in a container that ships only `chrome-headless-shell` (what
+`headless: "shell"` launches) instead of full Chrome:
+
+```bash
+# Build both targets
+docker build --platform linux/amd64 --target test -t nojx:test .
+docker build --platform linux/amd64 -t nojx:latest .
+
+# Run the full test suite inside the container
+docker run --rm --platform linux/amd64 nojx:test
+
+# Run the CLI
+docker run --rm --platform linux/amd64 nojx:latest https://example.com
+docker run --rm --platform linux/amd64 nojx:latest https://example.com --colors
+docker run --rm --platform linux/amd64 nojx:latest https://example.com \
+  --scrape '{"title":{"css":"h1","type":"value","value":"text"}}'
+```
+
+Always pass `--platform linux/amd64`: Chrome for Testing does not ship Linux
+arm64 builds, so on Apple Silicon the image must target `linux/amd64` (Docker
+emulates it) or the browser will not run.
+
+---
+
 ### Use Cases
 
 - Scraping HTML for content or SEO
