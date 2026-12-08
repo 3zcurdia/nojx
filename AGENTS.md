@@ -27,6 +27,13 @@ npm test
 # Run tests inside the Docker test image
 docker build --platform linux/amd64 --target test -t nojx:test .
 docker run --rm --platform linux/amd64 nojx:test
+
+# Build the Chrome-free (Lightpanda only) image
+docker build --platform linux/amd64 --target lightpanda -t nojx:lightpanda .
+docker run --rm --platform linux/amd64 nojx:lightpanda https://example.com --fast-scrape
+
+# Verify the Lightpanda binary used by --fast-scrape
+node -e "import('@lightpanda/browser').then((m) => console.log(m.findBinary()))"
 ```
 
 **Note:** Use `--platform linux/amd64` with every `docker build` and `docker run`
@@ -38,9 +45,9 @@ command. Chrome for Testing has no Linux arm64 builds, so the image must target
 ```
 nojx/
 ├── bin/           # CLI entry point (cli.js)
-├── lib/           # Core business logic (core.js)
+├── lib/           # Core business logic (core.js, lightpanda.js, scrape.js)
 ├── test/          # Test suite (node:test)
-├── Dockerfile     # Multi-stage build (test + runtime images)
+├── Dockerfile     # Multi-stage build (test, runtime, lightpanda images)
 └── package.json   # Dependencies and scripts
 ```
 

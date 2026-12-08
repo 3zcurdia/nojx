@@ -1,6 +1,6 @@
 {
   "name": "nojx",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Webscrapping without JS, just a CLI command.",
   "repository": {
     "type": "git",
@@ -20,6 +20,7 @@
     "test": "node --test test/**/*.test.js"
   },
   "dependencies": {
+    "@lightpanda/browser": "^2.0.2",
     "puppeteer": "^26.0.0"
   },
   "devDependencies": {

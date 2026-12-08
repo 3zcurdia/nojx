@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 (2026-12-08)
+
+### Added
+
+- Add experimental `--fast-scrape` flag that scrapes with Lightpanda instead of Chrome
+- Publish a Chrome-free `lightpanda` Docker image variant for fast scraping
+
+### Changed
+
+- Print the CLI version from `package.json` instead of a hardcoded value
+
 ## 0.2.1 (2026-12-04)
 
 ### Changed

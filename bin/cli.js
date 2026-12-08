@@ -1,8 +1,20 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 
-export async function fetchPageData(url, timeout = 15000) {
-  const { initBrowser, getPageData } = await import("../lib/core.js");
+const pkg = JSON.parse(
+  fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+);
+
+function loadEngine(fast) {
+  return fast ? import("../lib/lightpanda.js") : import("../lib/core.js");
+}
+
+export async function fetchPageData(
+  url,
+  timeout = 15000,
+  { fast = false } = {},
+) {
+  const { initBrowser, getPageData } = await loadEngine(fast);
 
   let browser = null;
   try {
@@ -28,8 +40,13 @@ export async function fetchPageData(url, timeout = 15000) {
   }
 }
 
-export async function fetchScrapedData(url, selectors, timeout = 15000) {
-  const { initBrowser, getScrapedData } = await import("../lib/core.js");
+export async function fetchScrapedData(
+  url,
+  selectors,
+  timeout = 15000,
+  { fast = false } = {},
+) {
+  const { initBrowser, getScrapedData } = await loadEngine(fast);
 
   let browser = null;
   try {
@@ -60,6 +77,7 @@ const args = process.argv.slice(2);
 if (args[0]) {
   const url = args[0];
   const onlyColors = args.includes("--colors");
+  const fastScrape = args.includes("--fast-scrape");
   const scrapeIdx = args.indexOf("--scrape");
   const scrapeFileIdx = args.indexOf("--scrape-file");
   const hasScrape = scrapeIdx !== -1;
@@ -73,6 +91,17 @@ if (args[0]) {
   if ((hasScrape || hasScrapeFile) && onlyColors) {
     console.error("Error: --scrape and --colors are mutually exclusive");
     process.exit(1);
+  }
+
+  if (fastScrape && onlyColors) {
+    console.error("Error: --fast-scrape and --colors are mutually exclusive");
+    process.exit(1);
+  }
+
+  if (fastScrape) {
+    console.error(
+      "Warning: --fast-scrape is experimental and uses Lightpanda instead of Chrome",
+    );
   }
 
   if (hasScrape || hasScrapeFile) {
@@ -121,7 +150,9 @@ if (args[0]) {
     }
 
     try {
-      const result = await fetchScrapedData(url, selectors);
+      const result = await fetchScrapedData(url, selectors, undefined, {
+        fast: fastScrape,
+      });
       console.log(JSON.stringify(result.data, null, 2));
     } catch (err) {
       console.error("Error:", err.message);
@@ -129,7 +160,7 @@ if (args[0]) {
     }
   } else {
     try {
-      const result = await fetchPageData(url);
+      const result = await fetchPageData(url, undefined, { fast: fastScrape });
       console.log(
         onlyColors ? JSON.stringify(result.colors, null, 2) : result.html,
       );
@@ -139,8 +170,8 @@ if (args[0]) {
     }
   }
 } else {
-  console.log("NoJX v0.1.0");
+  console.log(`NoJX v${pkg.version}`);
   console.error(
-    "Usage: nojx <url> [--colors] [--scrape <jsonString>] [--scrape-file <path>]",
+    "Usage: nojx <url> [--colors] [--scrape <jsonString>] [--scrape-file <path>] [--fast-scrape]",
   );
 }

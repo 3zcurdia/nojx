@@ -413,7 +413,7 @@ describe("CLI", () => {
     const { code, stdout, stderr } = await spawnCli([]);
 
     assert.equal(code, 0);
-    assert.ok(stdout.includes("NoJX v0.1.0"));
+    assert.match(stdout, /NoJX v\d+\.\d+\.\d+/);
     assert.ok(stderr.includes("Usage: nojx <url> [--colors]"));
   });
 

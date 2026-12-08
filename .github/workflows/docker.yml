@@ -66,6 +66,24 @@ jobs:
       - name: Run tests in container
         run: docker run --rm --platform linux/amd64 nojx:test
 
+      - name: Build Lightpanda image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: lightpanda
+          platforms: linux/amd64
+          load: true
+          tags: nojx:lightpanda
+          cache-from: type=gha,scope=lightpanda
+          cache-to: type=gha,scope=lightpanda,mode=max
+
+      - name: Smoke test Lightpanda image
+        run: |
+          set -o pipefail
+          docker run --rm nojx:lightpanda https://example.com --fast-scrape \
+            --scrape '{"title":{"css":"title","type":"value","value":"text"}}' \
+            | grep -q "Example Domain"
+
       - name: Build and push runtime image
         uses: docker/build-push-action@v7
         with:
@@ -77,3 +95,17 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Build and push Lightpanda image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: lightpanda
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}:lightpanda
+            ghcr.io/${{ github.repository }}:sha-${{ steps.commit.outputs.short }}-lightpanda
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=lightpanda
+          cache-to: type=gha,scope=lightpanda,mode=max

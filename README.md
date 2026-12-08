@@ -22,11 +22,14 @@ npm install -g nojx
 nojx <url> [--colors]
 nojx <url> --scrape '<jsonString>'
 nojx <url> --scrape-file <path>
+nojx <url> --fast-scrape
+nojx <url> --fast-scrape --scrape '<jsonString>'
 ```
 
 - `--colors` prints the dominant colors as JSON. Mutually exclusive with `--scrape` / `--scrape-file`.
 - `--scrape` takes an inline JSON string describing selectors.
 - `--scrape-file` takes a path to a JSON file with the same schema. Mutually exclusive with `--scrape`.
+- `--fast-scrape` renders the page with [Lightpanda](https://lightpanda.io) instead of Chrome. Experimental; see [Fast scraping](#fast-scraping-experimental).
 
 Output for scraping is always JSON (`stdout`) and suppresses HTML. Missing single values return `null`, missing lists return `[]`.
 
@@ -44,6 +47,12 @@ nojx https://example.com --scrape '{"title":{"css":"h1","type":"value","value":"
 
 nojx https://example.com --scrape-file ./selectors.json
 # same as above, but selectors loaded from file
+
+nojx https://example.com --fast-scrape
+# prints HTML rendered by Lightpanda
+
+nojx https://example.com --fast-scrape --scrape '{"title":{"css":"h1","type":"value","value":"text"}}'
+# structured JSON, extracted with Lightpanda
 ```
 
 ### Scraping
@@ -122,18 +131,54 @@ Notes:
 
 ---
 
+### Fast scraping (experimental)
+
+`--fast-scrape` swaps the Chrome engine for [Lightpanda](https://github.com/lightpanda-io/browser),
+a headless browser built from scratch in Zig. It keeps V8 for JavaScript but
+drops the rendering pipeline, so pages load with less CPU and memory and output
+is available sooner. Structured scraping works unchanged:
+
+```bash
+nojx https://example.com/product/123 --fast-scrape --scrape-file ./selectors.json
+```
+
+Requirements and limits:
+
+- Node.js **22.23.4 or later**. The Lightpanda binary is installed as an
+  optional platform dependency (macOS and Linux, x64 and arm64). Set
+  `LIGHTPANDA_EXECUTABLE_PATH` to use your own build.
+- `--colors` is not supported: the histogram needs real computed styles, which
+  require a rendering engine. Combining both flags exits with code 1.
+- Screenshots are not available in fast mode for the same reason.
+- Lightpanda loads no stylesheets, images, fonts or media by default. Pages that
+  branch on those resources, on the User-Agent, or on real pixel layout may
+  return different markup than Chrome.
+- Telemetry is disabled (`LIGHTPANDA_DISABLE_TELEMETRY=true`).
+- If Lightpanda cannot start, the CLI exits with an error; rerun without
+  `--fast-scrape` to use Chrome.
+
+---
+
 ### Docker
 
 Build and run NoJX in a container that ships only `chrome-headless-shell` (what
-`headless: "shell"` launches) instead of full Chrome:
+`headless: "shell"` launches) instead of full Chrome. Two runtime images are
+published:
+
+- `latest` includes Chrome and Lightpanda, so every flag works.
+- `lightpanda` is the Chrome-free variant: a smaller image with only the
+  Lightpanda binary. Use it with `--fast-scrape`; `--colors` and the default
+  Chrome engine are not available.
 
 ```bash
-# Pull the image published to GHCR by the Docker workflow
+# Pull the published images
 docker pull --platform linux/amd64 ghcr.io/3zcurdia/nojx:latest
+docker pull --platform linux/amd64 ghcr.io/3zcurdia/nojx:lightpanda
 
-# Build both targets
+# Build all targets
 docker build --platform linux/amd64 --target test -t nojx:test .
-docker build --platform linux/amd64 -t nojx:latest .
+docker build --platform linux/amd64 --target runtime -t nojx:latest .
+docker build --platform linux/amd64 --target lightpanda -t nojx:lightpanda .
 
 # Run the full test suite inside the container
 docker run --rm --platform linux/amd64 nojx:test
@@ -144,11 +189,19 @@ docker run --rm --platform linux/amd64 ghcr.io/3zcurdia/nojx:latest https://exam
 docker run --rm --platform linux/amd64 nojx:latest https://example.com --colors
 docker run --rm --platform linux/amd64 nojx:latest https://example.com \
   --scrape '{"title":{"css":"h1","type":"value","value":"text"}}'
+docker run --rm --platform linux/amd64 nojx:latest https://example.com \
+  --fast-scrape --scrape '{"title":{"css":"h1","type":"value","value":"text"}}'
+
+# Chrome-free variant (must use --fast-scrape)
+docker run --rm --platform linux/amd64 ghcr.io/3zcurdia/nojx:lightpanda \
+  https://example.com --fast-scrape \
+  --scrape '{"title":{"css":"h1","type":"value","value":"text"}}'
 ```
 
 Always pass `--platform linux/amd64`: Chrome for Testing does not ship Linux
 arm64 builds, so on Apple Silicon the image must target `linux/amd64` (Docker
-emulates it) or the browser will not run.
+emulates it) or Chrome will not run. The Lightpanda binary in both images is the
+linux-x64 build.
 
 ---
 
