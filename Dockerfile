@@ -33,21 +33,23 @@ RUN npm install -g yarn@1.22.22
 
 WORKDIR /app
 
-FROM base AS browser
+FROM base AS deps
+
+COPY package.json yarn.lock .yarnrc ./
+RUN PUPPETEER_SKIP_DOWNLOAD=true yarn install --frozen-lockfile
+
+# Install the chrome-headless-shell revision Puppeteer expects, so the browser
+# stays in sync with yarn.lock on every dependency bump.
+FROM deps AS browser
 
 # unzip is only needed to extract the browser archive at build time.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends unzip \
   && rm -rf /var/lib/apt/lists/*
 
-# Version comes from the installed puppeteer-core revisions (inside this image):
-# node -e "import('puppeteer-core/internal/revisions.js').then(m=>console.log(m.PUPPETEER_REVISIONS['chrome-headless-shell']))"
-RUN npx -y @puppeteer/browsers install chrome-headless-shell@158.0.8127.88 --path /opt/puppeteer
+RUN npx puppeteer browsers install chrome-headless-shell --path /opt/puppeteer
 
-FROM base AS test
-
-COPY package.json yarn.lock .yarnrc ./
-RUN PUPPETEER_SKIP_DOWNLOAD=true yarn install --frozen-lockfile
+FROM deps AS test
 
 COPY --from=browser /opt/puppeteer /opt/puppeteer
 
