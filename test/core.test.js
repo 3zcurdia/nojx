@@ -4,10 +4,12 @@ import puppeteer from "puppeteer";
 
 import {
   LAUNCH_OPTIONS,
+  buildLaunchOptions,
   getPageData,
   getScreenshot,
   getScrapedData,
   initBrowser,
+  resolveExecutablePath,
 } from "../lib/core.js";
 
 function createFakePage(overrides = {}) {
@@ -39,6 +41,69 @@ function createFakeBrowser(page) {
     _page: fakePage,
   };
 }
+
+describe("browser launch configuration", () => {
+  it("omits executablePath when no override is configured", () => {
+    const options = buildLaunchOptions({});
+
+    assert.equal(options.headless, "shell");
+    assert.equal(options.executablePath, undefined);
+    assert.deepStrictEqual(options.args, [
+      "--disable-dev-shm-usage",
+      "--no-sandbox",
+      "--disable-setuid-sandbox",
+      "--disable-gpu",
+    ]);
+  });
+
+  it("uses NOJX_CHROME_PATH when configured", () => {
+    const options = buildLaunchOptions({
+      NOJX_CHROME_PATH: "/usr/bin/chromium",
+    });
+
+    assert.equal(options.executablePath, "/usr/bin/chromium");
+  });
+
+  it("falls back to PUPPETEER_EXECUTABLE_PATH", () => {
+    const options = buildLaunchOptions({
+      PUPPETEER_EXECUTABLE_PATH: "/opt/chrome",
+    });
+
+    assert.equal(options.executablePath, "/opt/chrome");
+  });
+
+  it("prefers NOJX_CHROME_PATH over PUPPETEER_EXECUTABLE_PATH", () => {
+    const env = {
+      NOJX_CHROME_PATH: "/usr/bin/chromium",
+      PUPPETEER_EXECUTABLE_PATH: "/opt/chrome",
+    };
+
+    assert.equal(resolveExecutablePath(env), "/usr/bin/chromium");
+  });
+
+  it("passes the configured executable path to puppeteer.launch", async (t) => {
+    const previous = process.env.NOJX_CHROME_PATH;
+    process.env.NOJX_CHROME_PATH = "/usr/bin/chromium";
+
+    let capturedOpts;
+    t.mock.method(puppeteer, "launch", async (options) => {
+      capturedOpts = options;
+      return { close: async () => {} };
+    });
+
+    try {
+      await initBrowser();
+    } finally {
+      if (previous === undefined) {
+        delete process.env.NOJX_CHROME_PATH;
+      } else {
+        process.env.NOJX_CHROME_PATH = previous;
+      }
+    }
+
+    assert.equal(capturedOpts.executablePath, "/usr/bin/chromium");
+  });
+});
 
 describe("initBrowser", () => {
   it("launches puppeteer with correct args and returns browser", async (t) => {

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Publish native `linux/amd64` and `linux/arm64` Docker images and manifests
+- Use Debian trixie's `chromium` on arm64, where Chrome for Testing has no Linux build
+- Allow overriding the browser executable with `NOJX_CHROME_PATH` or `PUPPETEER_EXECUTABLE_PATH`
+- Add an architecture-aware Docker smoke test that performs a real scrape
+
 ## 0.3.0 (2026-12-08)
 
 ### Added

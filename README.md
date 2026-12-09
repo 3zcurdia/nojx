@@ -42,8 +42,8 @@ nojx https://example.com
 nojx https://example.com --colors
 # prints the dominant colors from the page as JSON
 
-nojx https://example.com --scrape '{"title":{"css":"h1","type":"value","value":"text"}}'
-# {"title": "Hello"}
+nojx https://example.com --scrape '{"title":{"css":"title","type":"value","value":"text"}}'
+# {"title": "Example Domain"}
 
 nojx https://example.com --scrape-file ./selectors.json
 # same as above, but selectors loaded from file
@@ -51,7 +51,7 @@ nojx https://example.com --scrape-file ./selectors.json
 nojx https://example.com --fast-scrape
 # prints HTML rendered by Lightpanda
 
-nojx https://example.com --fast-scrape --scrape '{"title":{"css":"h1","type":"value","value":"text"}}'
+nojx https://example.com --fast-scrape --scrape '{"title":{"css":"title","type":"value","value":"text"}}'
 # structured JSON, extracted with Lightpanda
 ```
 
@@ -161,47 +161,75 @@ Requirements and limits:
 
 ### Docker
 
-Build and run NoJX in a container that ships only `chrome-headless-shell` (what
-`headless: "shell"` launches) instead of full Chrome. Two runtime images are
-published:
+Build and run NoJX in a container. The published manifest supports
+`linux/amd64` and `linux/arm64`, both natively, so no emulation is needed on
+the runtime host. Two runtime images are published:
 
-- `latest` includes Chrome and Lightpanda, so every flag works.
+- `latest` includes a Chromium-based browser and Lightpanda, so every flag
+  works.
 - `lightpanda` is the Chrome-free variant: a smaller image with only the
   Lightpanda binary. Use it with `--fast-scrape`; `--colors` and the default
   Chrome engine are not available.
 
-```bash
-# Pull the published images
-docker pull --platform linux/amd64 ghcr.io/3zcurdia/nojx:latest
-docker pull --platform linux/amd64 ghcr.io/3zcurdia/nojx:lightpanda
+The full image picks a native browser for each architecture:
 
-# Build all targets
-docker build --platform linux/amd64 --target test -t nojx:test .
-docker build --platform linux/amd64 --target runtime -t nojx:latest .
-docker build --platform linux/amd64 --target lightpanda -t nojx:lightpanda .
+| Platform      | Browser                                                                                        |
+| ------------- | ---------------------------------------------------------------------------------------------- |
+| `linux/amd64` | `chrome-headless-shell` installed by Puppeteer on Bookworm, unchanged from previous releases   |
+| `linux/arm64` | Debian trixie's native `chromium` package, because Chrome for Testing has no linux/arm64 build |
+
+On arm64 the image sets `PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium`. To use a
+custom Chrome or Chromium build, set `NOJX_CHROME_PATH` (takes precedence) or
+`PUPPETEER_EXECUTABLE_PATH` to the executable path; the CLI passes it to
+Puppeteer for every scrape. `--fast-scrape` uses the platform's native
+Lightpanda build (`linux-x64` or `linux-arm64`).
+
+The arm64 image is based on Debian trixie because Lightpanda's `linux-arm64`
+binary requires glibc 2.38 or newer; Bookworm ships glibc 2.36. amd64 keeps the
+Bookworm base. On arm64 the Chromium version follows Debian trixie security
+updates instead of Puppeteer's pinned `chrome-headless-shell` revision. Scraped
+output is compatible, but pages that branch on the exact browser version may
+see a different value.
+
+```bash
+# Pull the published images (Docker selects the host architecture)
+docker pull ghcr.io/3zcurdia/nojx:latest
+docker pull ghcr.io/3zcurdia/nojx:lightpanda
+
+# Build one target for the host architecture
+docker build --target test -t nojx:test .
+docker build --target runtime -t nojx:latest .
+docker build --target lightpanda -t nojx:lightpanda .
+
+# Or build a specific architecture with Buildx
+docker buildx build --platform linux/amd64 --target runtime --load -t nojx:latest .
+docker buildx build --platform linux/arm64 --target runtime --load -t nojx:latest .
 
 # Run the full test suite inside the container
-docker run --rm --platform linux/amd64 nojx:test
+docker run --rm nojx:test
 
 # Run the CLI
-docker run --rm --platform linux/amd64 nojx:latest https://example.com
-docker run --rm --platform linux/amd64 ghcr.io/3zcurdia/nojx:latest https://example.com
-docker run --rm --platform linux/amd64 nojx:latest https://example.com --colors
-docker run --rm --platform linux/amd64 nojx:latest https://example.com \
-  --scrape '{"title":{"css":"h1","type":"value","value":"text"}}'
-docker run --rm --platform linux/amd64 nojx:latest https://example.com \
-  --fast-scrape --scrape '{"title":{"css":"h1","type":"value","value":"text"}}'
+docker run --rm nojx:latest https://example.com
+docker run --rm ghcr.io/3zcurdia/nojx:latest https://example.com
+docker run --rm nojx:latest https://example.com --colors
+docker run --rm nojx:latest https://example.com \
+  --scrape '{"title":{"css":"title","type":"value","value":"text"}}'
+docker run --rm nojx:latest https://example.com \
+  --fast-scrape --scrape '{"title":{"css":"title","type":"value","value":"text"}}'
 
 # Chrome-free variant (must use --fast-scrape)
-docker run --rm --platform linux/amd64 ghcr.io/3zcurdia/nojx:lightpanda \
+docker run --rm ghcr.io/3zcurdia/nojx:lightpanda \
   https://example.com --fast-scrape \
-  --scrape '{"title":{"css":"h1","type":"value","value":"text"}}'
+  --scrape '{"title":{"css":"title","type":"value","value":"text"}}'
+
+# Architecture-aware smoke test: checks process.arch and performs a real scrape
+bash scripts/docker-smoke.sh nojx:latest linux/arm64
 ```
 
-Always pass `--platform linux/amd64`: Chrome for Testing does not ship Linux
-arm64 builds, so on Apple Silicon the image must target `linux/amd64` (Docker
-emulates it) or Chrome will not run. The Lightpanda binary in both images is the
-linux-x64 build.
+Use `--platform` only when you need to run an image for a non-host
+architecture. Building `linux/arm64` on an amd64 machine still requires
+build-time emulation; CI builds each architecture on a native runner and
+combines both digests into one multi-architecture manifest.
 
 ---
 

@@ -24,21 +24,26 @@ npm run format:check
 # Run tests
 npm test
 
-# Run tests inside the Docker test image
-docker build --platform linux/amd64 --target test -t nojx:test .
-docker run --rm --platform linux/amd64 nojx:test
+# Run tests inside the Docker test image (host architecture by default)
+docker build --target test -t nojx:test .
+docker run --rm nojx:test
 
 # Build the Chrome-free (Lightpanda only) image
-docker build --platform linux/amd64 --target lightpanda -t nojx:lightpanda .
-docker run --rm --platform linux/amd64 nojx:lightpanda https://example.com --fast-scrape
+docker build --target lightpanda -t nojx:lightpanda .
+docker run --rm nojx:lightpanda https://example.com --fast-scrape
+
+# Build an explicit architecture with Buildx (amd64 or arm64)
+docker buildx build --platform linux/arm64 --target runtime --load -t nojx:latest .
 
 # Verify the Lightpanda binary used by --fast-scrape
 node -e "import('@lightpanda/browser').then((m) => console.log(m.findBinary()))"
 ```
 
-**Note:** Use `--platform linux/amd64` with every `docker build` and `docker run`
-command. Chrome for Testing has no Linux arm64 builds, so the image must target
-`linux/amd64` even on Apple Silicon.
+**Note:** The image supports `linux/amd64` and `linux/arm64`. amd64 uses
+Puppeteer's `chrome-headless-shell` on Bookworm; arm64 uses Debian trixie's
+`chromium` because Chrome for Testing has no Linux arm64 build. Trixie also
+provides the glibc 2.38+ that Lightpanda's arm64 binary needs. Build arm64
+images on an arm64 host or runner to avoid requiring build-time emulation.
 
 ## Project Structure
 
