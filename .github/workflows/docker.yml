@@ -143,7 +143,7 @@ jobs:
             > "/tmp/digests/lightpanda-${{ matrix.arch }}.txt"
 
       - name: Upload image digests
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: digests-${{ matrix.arch }}
           path: /tmp/digests/*.txt
