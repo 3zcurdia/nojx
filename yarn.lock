@@ -122,37 +122,37 @@
   resolved "https://registry.yarnpkg.com/@keyv/serialize/-/serialize-1.1.1.tgz#0c01dd3a3483882af7cf3878d4e71d505c81fc4a"
   integrity sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==
 
-"@lightpanda/browser-darwin-arm64@1.0.7":
-  version "1.0.7"
-  resolved "https://registry.yarnpkg.com/@lightpanda/browser-darwin-arm64/-/browser-darwin-arm64-1.0.7.tgz#195e0b616f39a349f16ccc48f53e8abc9dc05666"
-  integrity sha512-PEwBJzdGI84hMDfFqBRCoIv2QCWif+YTIoql0DLiWjv5uVHQ1q5xrQaZNr1g009whed6u9L/rHkeD/r1cm63xQ==
+"@lightpanda/browser-darwin-arm64@1.0.9":
+  version "1.0.9"
+  resolved "https://registry.yarnpkg.com/@lightpanda/browser-darwin-arm64/-/browser-darwin-arm64-1.0.9.tgz#fcf7c214efa6f2dd04091177e74230560bf6815e"
+  integrity sha512-e3EAGXdyT5ejQ5pFuvJYY5lf5/4BHbIee5YSIztoYUX9xHR9gLHaCFnr+S0Ih1lsjix5u8B8Hps5ZxZ1f7Heiw==
 
-"@lightpanda/browser-darwin-x64@1.0.7":
-  version "1.0.7"
-  resolved "https://registry.yarnpkg.com/@lightpanda/browser-darwin-x64/-/browser-darwin-x64-1.0.7.tgz#93b159c4b120f652e6de9ae1b8ca8a1ba8d19f3f"
-  integrity sha512-C5nyNF42R7OlVQIQyZbvpe5dbz2bKAGdbRmD6TbNLZwB7bpZUtccdpjbSYdXj3F8cowLYKyxAtp467Bh3tO+KA==
+"@lightpanda/browser-darwin-x64@1.0.9":
+  version "1.0.9"
+  resolved "https://registry.yarnpkg.com/@lightpanda/browser-darwin-x64/-/browser-darwin-x64-1.0.9.tgz#5f32b78bd3227270efdc94df97afdfa7df83d3df"
+  integrity sha512-LnU1Hm5DvfrjecDF+qhhIqv56SbX839u4EdNMqPj4ZyOJKAyl4TeoMbegdWe1xbf6Pmf2BtoDqojiv8xnKaZ0A==
 
-"@lightpanda/browser-linux-arm64@1.0.7":
-  version "1.0.7"
-  resolved "https://registry.yarnpkg.com/@lightpanda/browser-linux-arm64/-/browser-linux-arm64-1.0.7.tgz#ab91edfa93a4de988041e56b4ee16bd7bd89e001"
-  integrity sha512-nkRiaWrDlS/wvFwZ0A4xryzicranDoyJGh/bSXIrMyXT84cXHoONjEOAr+zqMlQQP2xRgoCD49GVKCGbSZn3yA==
+"@lightpanda/browser-linux-arm64@1.0.9":
+  version "1.0.9"
+  resolved "https://registry.yarnpkg.com/@lightpanda/browser-linux-arm64/-/browser-linux-arm64-1.0.9.tgz#5c6bba80a8c8ee23c0c165fcdd0c9c09715f52a9"
+  integrity sha512-1XvkmlomThbBQ3gMkaARWi/Hh0oF7XMaaUzOkga7B9gMR75MJ3fIr4YKKEu9TVy4jL20QOr84PCzygMZlTRf3w==
 
-"@lightpanda/browser-linux-x64@1.0.7":
-  version "1.0.7"
-  resolved "https://registry.yarnpkg.com/@lightpanda/browser-linux-x64/-/browser-linux-x64-1.0.7.tgz#35e7d33e321a7917b12cca80ac3b4c38342df05f"
-  integrity sha512-GLu6h5K860cROgVYZZfS4cbEu80e3UOtxAOI8sMINXdIQ1QxdjUvJC1fAA7XHuGEG6avfhj9hxLAKD9BjDRsxw==
+"@lightpanda/browser-linux-x64@1.0.9":
+  version "1.0.9"
+  resolved "https://registry.yarnpkg.com/@lightpanda/browser-linux-x64/-/browser-linux-x64-1.0.9.tgz#2cb09b48c0a2f06722242aec0109f33bdf2a932b"
+  integrity sha512-BH3QInyRKlJIFsrxbHnJcrdQAjtsGgfTPd9eox1wmVLOEngTsczEDiUTU6I7kq5PoPfn/bXOQp1g3HTAsMOFkg==
 
 "@lightpanda/browser@^2.0.2":
-  version "2.0.2"
-  resolved "https://registry.yarnpkg.com/@lightpanda/browser/-/browser-2.0.2.tgz#b206ebbde4f2c9d271ef01af9c90f24ecdc34528"
-  integrity sha512-hRwL3lFnGTN/ZldXyVdVL0vOYRvbzJp4IiLI4Z/1ERhZTEU6XFar+/AtPjMgWq1CUmG9w2tqvYBe8eEQoY2XGA==
+  version "2.0.4"
+  resolved "https://registry.yarnpkg.com/@lightpanda/browser/-/browser-2.0.4.tgz#2c8c9cafb10debe0cd24fb44211e6e1f0314f3c6"
+  integrity sha512-EOIuaSDGo8usHfLN3AU+U9KPQ5JFdWUw1TYQKfPFE1hC2oBIL/i64H3warMCMbp93V4gBpSbYktrq+BWLlBtwA==
   dependencies:
     yargs "^18.2.0"
   optionalDependencies:
-    "@lightpanda/browser-darwin-arm64" "1.0.7"
-    "@lightpanda/browser-darwin-x64" "1.0.7"
-    "@lightpanda/browser-linux-arm64" "1.0.7"
-    "@lightpanda/browser-linux-x64" "1.0.7"
+    "@lightpanda/browser-darwin-arm64" "1.0.9"
+    "@lightpanda/browser-darwin-x64" "1.0.9"
+    "@lightpanda/browser-linux-arm64" "1.0.9"
+    "@lightpanda/browser-linux-x64" "1.0.9"
 
 "@pkgr/core@^0.3.6":
   version "0.3.6"
@@ -768,19 +768,7 @@ yargs-parser@^22.0.0:
   resolved "https://registry.yarnpkg.com/yargs-parser/-/yargs-parser-22.0.0.tgz#87b82094051b0567717346ecd00fd14804b357c8"
   integrity sha512-rwu/ClNdSMpkSrUb+d6BRsSkLUq1fmfsY6TOpYzTwvwkg1/NRG85KBy3kq++A8LKQwX6lsu+aWad+2khvuXrqw==
 
-yargs@^18.0.0:
-  version "18.0.0"
-  resolved "https://registry.yarnpkg.com/yargs/-/yargs-18.0.0.tgz#6c84259806273a746b09f579087b68a3c2d25bd1"
-  integrity sha512-4UEqdc2RYGHZc7Doyqkrqiln3p9X2DZVxaGbwhn2pi7MrRagKaOcIKe8L3OxYcbhXLgLFUS3zAYuQjKBQgmuNg==
-  dependencies:
-    cliui "^9.0.1"
-    escalade "^3.1.1"
-    get-caller-file "^2.0.5"
-    string-width "^7.2.0"
-    y18n "^5.0.5"
-    yargs-parser "^22.0.0"
-
-yargs@^18.2.0:
+yargs@^18.0.0, yargs@^18.2.0:
   version "18.2.1"
   resolved "https://registry.yarnpkg.com/yargs/-/yargs-18.2.1.tgz#67d17e99cdf176b97ce2928716896edfe4e76636"
   integrity sha512-0jkW1G4tKoGBS83KX29iv8yjnnfWi2mpl/llURSvX+ldzzowcb7yfhGNWtoInymcYjRSqh1n/ZfcuJZoc/fZfQ==
